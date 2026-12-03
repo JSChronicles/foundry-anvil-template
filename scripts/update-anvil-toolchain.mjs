@@ -54,7 +54,7 @@ await writeFile(
 const workflowPath = ".github/workflows/task-validation.yaml";
 const workflow = await readFile(workflowPath, "utf8");
 const actionPattern =
-  /(uses: JSChronicles\/setup-anvil@)[0-9a-f]{40}( # )v\d+\.\d+\.\d+/;
+  /(uses: JSChronicles\/setup-anvil@)v\d+\.\d+\.\d+/;
 
 if (!actionPattern.test(workflow)) {
   throw new Error(
@@ -64,7 +64,7 @@ if (!actionPattern.test(workflow)) {
 
 await writeFile(
   workflowPath,
-  workflow.replace(actionPattern, `$1${setupSha}$2${setupTag}`),
+  workflow.replace(actionPattern, `$1${setupTag}`),
 );
 
 console.log(

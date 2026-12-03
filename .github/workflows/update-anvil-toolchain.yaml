@@ -98,6 +98,25 @@ jobs:
           "$SETUP_TAG"
           "$SETUP_SHA"
 
+      - name: Update action lockfile
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          SETUP_SHA: ${{ steps.release.outputs.setup_sha }}
+          SETUP_TAG: ${{ steps.release.outputs.setup_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          gh extension install github/gh-actions-lock
+          gh actions-lock .github/workflows/task-validation.yaml
+
+          expected="commit: 'sha1-${SETUP_SHA}'"
+          if ! grep -A 2 "'jschronicles/setup-anvil@${SETUP_TAG}':" \
+            .github/workflows/actions.lock | grep -Fq "$expected"; then
+            echo "::error::actions.lock did not resolve ${SETUP_TAG} to ${SETUP_SHA}"
+            exit 1
+          fi
+
       - name: Update lockfile
         env:
           UV_CACHE_DIR: ./.uv-cache
@@ -130,7 +149,11 @@ jobs:
           git config user.name "${{ steps.app-token.outputs.app-slug }}[bot]"
           git config user.email "${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com"
           git checkout -B "$branch"
-          git add pyproject.toml uv.lock .github/workflows/task-validation.yaml
+          git add \
+            pyproject.toml \
+            uv.lock \
+            .github/workflows/actions.lock \
+            .github/workflows/task-validation.yaml
 
           if git diff --cached --quiet; then
             echo "The template already uses Anvil ${ANVIL_VERSION} and setup-anvil ${SETUP_TAG}."
