@@ -19,9 +19,6 @@ workflows:
         - 'astral-sh/setup-uv@v10.4.0'
     '.github/workflows/task-validation.yaml':
         - 'actions/checkout@v7.0.1'
-        - 'astral-sh/setup-uv@v10.4.0'
-    '.github/workflows/test-anvil-setup.yaml':
-        - 'actions/checkout@v7.0.1'
         - 'jschronicles/setup-anvil@v0.4.7'
     '.github/workflows/update-anvil-toolchain.yaml':
         - 'actions/checkout@v7.0.1'
