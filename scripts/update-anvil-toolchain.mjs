@@ -51,7 +51,7 @@ await writeFile(
   project.replace(requirementPattern, `$1${anvilVersion}$3$4$5`),
 );
 
-const workflowPath = ".github/workflows/test-anvil-setup.yaml";
+const workflowPath = ".github/workflows/task-validation.yaml";
 const workflow = await readFile(workflowPath, "utf8");
 const actionPattern =
   /(uses: JSChronicles\/setup-anvil@)[0-9a-f]{40}( # )v\d+\.\d+\.\d+/;
