@@ -18,11 +18,11 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Anvil
         id: setup-anvil
-        uses: JSChronicles/setup-anvil@3700722f6ebc61abc3f28e89f61261a6ba006324 # v0.4.7
+        uses: JSChronicles/setup-anvil@v0.4.7
 
       - name: Verify setup
         shell: bash
