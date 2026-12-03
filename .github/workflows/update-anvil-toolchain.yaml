@@ -130,7 +130,7 @@ jobs:
           git config user.name "${{ steps.app-token.outputs.app-slug }}[bot]"
           git config user.email "${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com"
           git checkout -B "$branch"
-          git add pyproject.toml uv.lock .github/workflows/test-anvil-setup.yaml
+          git add pyproject.toml uv.lock .github/workflows/task-validation.yaml
 
           if git diff --cached --quiet; then
             echo "The template already uses Anvil ${ANVIL_VERSION} and setup-anvil ${SETUP_TAG}."
