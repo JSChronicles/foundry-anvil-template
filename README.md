@@ -34,7 +34,8 @@ This repository is a consumer starter for [Anvil](https://github.com/JSChronicle
   - [yaml](./yaml/) - Configuration files Anvil uses to run tasks and processors across accounts.
   - [tasks](./tasks/) - Universal and provider-specific custom tasks that run across your configured targets.
   - [processors](./processors/) - Post-run processors that read Anvil result data and generate follow-up artifacts such as reports, summaries, or findings.
-- Registered entry-point groups for universal tasks, every built-in provider, and processors.
+- Registered entry-point groups for universal tasks, the provider task packages
+  in this template, and processors.
 - Example GitHub Actions workflows you can adapt for your own environments.
 
 Use this template when you want a repo that can:
@@ -52,10 +53,11 @@ For more, see the [documentation](https://opsfoundry.dev/).
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
 1. Create the environment and install this template project:
    1. `uv sync`
+1. Install the provider extras you need, such as:
+   1. `uv pip install "anvil[aws]"` or `uv pip install "anvil[azure]"`
 1. Update [`yaml/noop.yaml`](./yaml/noop.yaml):
    1. Set `profile`
    1. Set `regions`
-   1. Set `role_name` if your member-account role differs
 1. Validate that Anvil can discover tasks and processors:
    1. `uv run anvil list --tasks`
    1. `uv run anvil list --processors`
@@ -64,9 +66,23 @@ For more, see the [documentation](https://opsfoundry.dev/).
 
 The shipped `noop` config is the smallest first run for validating auth, discovery, and result output before you switch over to custom tasks. It can be used to prove that Anvil is wired correctly before building larger multi-org workflows.
 
+### Project-local Anvil profiles
+
+Run Anvil from the project root to use project-local profiles. Anvil reads
+the first matching source in this order:
+
+1. The file named by `ANVIL_CONFIG`.
+2. `./pyproject.toml` containing `[tool.anvil.providers]` or a subtable.
+3. `./anvil.toml`.
+4. `./.anvil/anvil.toml`.
+5. `~/.anvil/anvil.toml`.
+
+See the [provider profiles guide](https://opsfoundry.dev/anvil/provider-profiles/)
+for TOML examples.
+
 ### Examples
-For broader or deeper Anvil examples that live with the engine source, see the Anvil source repository examples:
-- [JSChronicles/anvil examples](https://github.com/JSChronicles/anvil/tree/main/examples)
+See [Anvil examples on OpsFoundry](https://opsfoundry.dev/anvil/examples/) or [JSChronicles/anvil examples](https://github.com/JSChronicles/anvil/tree/main/examples)
+for provider configurations and workflows.
 
 For a complete GitHub Actions example that runs Anvil with AWS OIDC and uploads
 the generated JSON results as workflow artifacts, see
