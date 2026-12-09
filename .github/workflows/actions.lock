@@ -19,7 +19,7 @@ workflows:
         - 'astral-sh/setup-uv@v10.4.0'
     '.github/workflows/task-validation.yaml':
         - 'actions/checkout@v7.0.1'
-        - 'jschronicles/setup-anvil@v0.4.11'
+        - 'jschronicles/setup-anvil@v0.4.12'
     '.github/workflows/update-anvil-toolchain.yaml':
         - 'actions/checkout@v7.0.1'
         - 'actions/create-github-app-token@v3.4.0'
@@ -73,9 +73,9 @@ dependencies:
         commit: 'sha1-915412ff23e8b7659517e607487dbeae018f2934'
         owner_id: 9919
         repo_id: 259445878
-    'jschronicles/setup-anvil@v0.4.11':
-        ref: 'v0.4.11'
-        commit: 'sha1-53a5206d670e1828fecc9d2b08422c463646a239'
+    'jschronicles/setup-anvil@v0.4.12':
+        ref: 'v0.4.12'
+        commit: 'sha1-7e27c02eae288fcf69d5f122753e201d8e8b7508'
         owner_id: 135760373
         repo_id: 1334683986
         uses:
