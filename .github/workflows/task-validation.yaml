@@ -23,7 +23,7 @@ jobs:
 
       - name: Set up Anvil
         id: setup-anvil
-        uses: JSChronicles/setup-anvil@v0.4.10
+        uses: JSChronicles/setup-anvil@v0.4.11
 
       - name: Verify setup
         shell: bash
