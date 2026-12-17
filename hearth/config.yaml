@@ -1,0 +1,17 @@
+audits: []
+
+# To enable an example, change `audits: []` to `audits:` and uncomment one or both entries.
+
+#  - id: inactive-iam-users
+#    title: IAM user activity
+#    config: yaml/inactive-iam-users.yaml
+#    processors: [iam_users_report]
+#    reports:
+#      iam-users.html: IAM users and access keys
+
+#  - id: inactive-accounts
+#    title: Inactive accounts
+#    config: yaml/inactive-accounts.yaml
+#    processors: [inactive_account_html_report]
+#    reports:
+#      inactive-account-status-report.html: Account activity and resource footprint

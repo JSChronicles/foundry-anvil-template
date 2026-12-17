@@ -25,3 +25,9 @@ summary, benchmark, and processor artifacts are retained.
 
 For the current upstream workflow examples and provider configuration, see
 [Anvil's GitHub Actions examples](https://github.com/JSChronicles/anvil/tree/main/examples/github-actions).
+
+## Anvil Hearth audit reports
+
+Use the [Hearth workflow example](./hearth.yaml) to publish Anvil audit reports
+to GitHub Pages. The example is inactive until you copy it to
+`.github/workflows/hearth.yaml`. See the [Hearth setup guide](../../hearth/README.md).

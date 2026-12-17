@@ -1,0 +1,17 @@
+# Inventory IAM users across one AWS organization using the runner credentials.
+schema_version: 2
+
+targets:
+  - name: inactive-iam-user-inventory
+    provider:
+      name: aws
+      mode: organization
+      options:
+        role_name: OrganizationAccountAccessRole
+    regions:
+      - us-east-1
+    dry_run: true
+    tasks:
+      - name: list_iam_user
+        metadata:
+          inactive_days: 60

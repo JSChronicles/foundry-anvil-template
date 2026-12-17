@@ -1,0 +1,38 @@
+# Score accounts in one AWS organization using cost and regional resource counts.
+schema_version: 2
+
+targets:
+  - name: inactive-account-inventory
+    provider:
+      name: aws
+      mode: organization
+      options:
+        role_name: OrganizationAccountAccessRole
+    regions:
+      - all
+    max_workers: 10
+    tasks:
+      - name: inactive_account_context
+      - name: inactive_account_cost_signal
+        depends_on:
+          - inactive_account_context
+        dependency_data:
+          accounts:
+            task_id: inactive_account_context
+            path: result.accounts
+      - name: inactive_account_resource_signal
+      - name: inactive_account_report
+        depends_on:
+          - inactive_account_context
+          - inactive_account_cost_signal
+          - inactive_account_resource_signal
+        dependency_data:
+          accounts:
+            task_id: inactive_account_context
+            path: result.accounts
+          costs:
+            task_id: inactive_account_cost_signal
+            path: result.signals_by_account
+          regional_resources:
+            task_id: inactive_account_resource_signal
+            path: result
