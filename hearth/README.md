@@ -33,13 +33,9 @@ uses the filename without its extension in the results path.
 
 The [inactive IAM users](../yaml/inactive-iam-users.yaml) example inventories
 IAM users and flags users after 60 days of inactivity. The report opens with
-all users and includes an **Inactive users** filter. It requires an Anvil
-release that includes the revamped `list_iam_user` and `iam_users_report`.
-Those components are available in the Anvil source checkout and landed after
-`0.44.1`, the template's current locked version.
+all users and includes an **Inactive users** filter.
 
-The [inactive accounts](../yaml/inactive-accounts.yaml) example works with
-Anvil `0.44.1`. It uses Cost Explorer spend and resource counts across all
+The [inactive accounts](../yaml/inactive-accounts.yaml) example uses Cost Explorer spend and resource counts across all
 enabled regions to flag potentially inactive accounts.
 
 Enable either commented example in [`hearth/config.yaml`](config.yaml) when
