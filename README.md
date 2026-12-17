@@ -100,7 +100,10 @@ The template includes examples for inactive AWS accounts and IAM users.
 You can refresh reports on a schedule or run selected audits from GitHub
 Actions. Reports from audits you skip stay available on the site.
 
-Download either sample and open it in your browser to try the charts and filters.
+Try the [Hearth practice site](./examples/hearth-index.html) with mock data.
+Download the index and both reports into the same folder, then open
+`hearth-index.html` in your browser. You can search the index, open either report,
+and try its charts and filters.
 
 - [IAM users report](./examples/hearth-iam-users.html) with 21 users across three organizations.
 - [WAF coverage report](./examples/hearth-waf.html) with 36 resources across two organizations, including AWS WAF and Cloudflare coverage.

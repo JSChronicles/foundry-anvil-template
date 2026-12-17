@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hearth Audit Reports · Practice Site</title>
+  <meta name="robots" content="noindex, nofollow">
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #121212;
+      --surface: #1a1a1a;
+      --border: #2e2d2c;
+      --text: #f4f1ed;
+      --muted: #b0aaa3;
+      --accent: #ff9a3c;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--background); color: var(--text); }
+    a { color: inherit; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .frame { width: min(1100px, calc(100% - 80px)); margin-inline: auto; }
+    .topbar { border-bottom: 1px solid #2e2d2c; }
+    .topbar .frame {
+      min-height: 70px; display: flex; justify-content: space-between;
+      align-items: center; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 1.22rem; font-weight: 700; }
+    .mark {
+      width: 30px; height: 30px; display: grid; place-items: center;
+      border: 1px solid #46392f; border-radius: 7px; background: #24201c;
+    }
+    .mark svg { width: 17px; height: 17px; fill: var(--accent); }
+    .run-meta { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 12px; }
+    .run-link {
+      padding: 7px 12px; border: 1px solid var(--border); border-radius: 7px;
+      color: #e8e3dc; text-decoration: none; font-size: .83rem;
+    }
+    .run-link span { margin-left: 5px; color: var(--accent); }
+    .run-link:hover { border-color: var(--accent); }
+    .hero {
+      border-bottom: 1px solid #33302d;
+      background:
+        linear-gradient(90deg, #161514 22%, transparent 85%),
+        linear-gradient(#ffb34715 1px, transparent 1px),
+        linear-gradient(90deg, #ffb34715 1px, transparent 1px),
+        radial-gradient(ellipse at 89% 5%, #3a2619, #1b1714 50%, #161514 100%);
+      background-size: auto, 34px 34px, 34px 34px, auto;
+    }
+    .hero .frame {
+      min-height: 220px; padding-block: 34px; display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 336px);
+      align-items: center; gap: 40px;
+    }
+    .status {
+      display: inline-flex; align-items: center; gap: 9px; color: #e3ddd5;
+      border: 1px solid #524438; border-radius: 99px; padding: 5px 11px;
+      font: .76rem/1.4 var(--mono);
+    }
+    .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .status.success { color: var(--accent); }
+    .status.failure { color: #ff6b5e; border-color: #7a4636; }
+    h1 { margin: 12px 0 8px; font-size: clamp(2.7rem, 6vw, 5rem); line-height: 1.04; letter-spacing: -.06em; }
+    .hero p { margin: 0; max-width: 42ch; color: #c4bcb2; font-size: 1rem; }
+    .metrics {
+      margin: 0; display: grid; grid-template-columns: 1fr 1fr;
+      border: 1px solid #524438; border-radius: 12px; background: #1a1816ed;
+    }
+    .metric { display: grid; gap: 3px; padding: 20px 22px; }
+    .metric + .metric { border-left: 1px solid #46392f; }
+    .metric dt { color: #bfb7ac; font-size: .78rem; }
+    .metric dd { order: -1; margin: 0; color: var(--accent); font: 2.15rem/1.15 var(--mono); }
+    .library { padding-block: 34px 60px; }
+    .library-header {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 20px;
+    }
+    h2 { margin: 0; font-size: 1.55rem; letter-spacing: -.035em; }
+    .search { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+    .search-field { position: relative; }
+    .search-field::before {
+      content: ""; position: absolute; left: 13px; top: 12px;
+      width: 9px; height: 9px; border: 1.5px solid currentColor; border-radius: 50%;
+      pointer-events: none;
+    }
+    .search-field::after {
+      content: ""; position: absolute; left: 22px; top: 22px;
+      width: 6px; height: 1.5px; transform: rotate(45deg);
+      background: currentColor; pointer-events: none;
+    }
+    input[type="search"] {
+      width: min(270px, 100%); min-height: 40px; padding: 7px 12px 7px 36px;
+      border: 1px solid var(--border); border-radius: 7px;
+      background: var(--surface); color: var(--text); font: inherit; font-size: .88rem;
+    }
+    input::placeholder { color: #9f978e; }
+    .search-feedback { margin: -8px 0 14px; color: var(--muted); font-size: .85rem; }
+    .audit-group + .audit-group { margin-top: 34px; }
+    .group-header { margin-bottom: 14px; }
+    .group-title { margin: 0; font-size: 1.15rem; font-weight: 650; color: var(--text); }
+    .group-description { margin: 2px 0 0; color: var(--muted); font-size: .88rem; }
+    .config-group { border: 1px solid var(--border); border-radius: 11px; background: var(--surface); overflow: hidden; }
+    .config-group + .config-group { margin-top: 15px; }
+    .config-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 13px 19px; background: #201e1c;
+    }
+    h3 { margin: 0; font: .85rem/1.5 var(--mono); color: #ede7de; overflow-wrap: anywhere; }
+    .config-count { color: #b9b1a7; flex: none; font: .72rem/1.5 var(--mono); }
+    .config-time { color: var(--muted); flex: none; font: .72rem/1.5 var(--mono); }
+    .report-list { list-style: none; margin: 0; padding: 0; }
+    .report-entry { border-top: 1px solid var(--border); }
+    .report-link {
+      display: grid; grid-template-columns: 34px minmax(0, 1fr) auto;
+      align-items: center; gap: 12px; padding: 13px 19px; text-decoration: none;
+    }
+    .report-link:hover { background: #262320; }
+    .report-link:focus-visible { outline-offset: -3px; }
+    .report-text { display: grid; gap: 1px; overflow-wrap: anywhere; }
+    .report-text strong { font-size: .96rem; font-weight: 600; }
+    .report-text > span { font: .75rem/1.45 var(--mono); color: var(--muted); }
+    .file-icon {
+      position: relative; display: block; width: 32px; height: 34px;
+      border: 1px solid #46392f; border-radius: 6px; background: #24201c; color: var(--accent);
+    }
+    .file-icon::before {
+      content: ""; position: absolute; left: 9px; top: 7px; width: 11px; height: 16px;
+      border: 1px solid currentColor; border-radius: 2px;
+    }
+    .file-icon::after {
+      content: ""; position: absolute; left: 12px; top: 13px; width: 6px; height: 1px;
+      background: currentColor; box-shadow: 0 3px currentColor, 0 6px currentColor;
+    }
+    .report-arrow { color: var(--accent); font: 1rem/1 var(--mono); }
+    .config-header h3 { flex: 1; }
+    .status-pill {
+      flex: none; padding: 2px 9px; border: 1px solid #524438; border-radius: 99px;
+      font: .72rem/1.5 var(--mono); color: #e3ddd5;
+    }
+    .status-pill.success { color: var(--accent); }
+    .status-pill.failure { color: #ff6b5e; border-color: #7a4636; }
+    .audit-description { margin: 0; padding: 12px 19px; color: var(--muted); font-size: .88rem; border-top: 1px solid var(--border); }
+    .audit-empty { margin: 0; padding: 14px 19px; color: var(--muted); font-size: .88rem; border-top: 1px solid var(--border); }
+    @media (max-width: 700px) {
+      .frame { width: calc(100% - 36px); }
+      .hero .frame { grid-template-columns: 1fr; gap: 24px; padding-block: 24px; }
+      .metrics { max-width: 360px; }
+      .metric { padding: 13px 16px; }
+      .library { padding-top: 25px; }
+      .library-header { flex-wrap: wrap; }
+      .search, .search-field, input[type="search"] { width: 100%; }
+      .config-header, .report-link { padding-inline: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="frame">
+      <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2c.9 3.4 5.5 6.1 5.5 11.2a5.5 5.5 0 0 1-11 0c0-2.1.9-3.7 2.2-4.9.2 1.6.9 2.6 1.9 3 0-3.1-.6-6.2 1.4-9.3z"/></svg></span>Anvil Hearth</div>
+      <div class="run-meta">
+        <span class="status success">Sample run &middot; <time id="run-time" datetime="2026-12-06T01:32:00+00:00">2026-12-06 01:32 UTC</time></span>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="hero">
+      <div class="frame">
+        <div>
+          <h1>Hearth Audit Reports</h1>
+          <p>Latest results from each configured audit.</p>
+        </div>
+        <dl class="metrics">
+          <div class="metric"><dt>Audits</dt><dd>2</dd></div>
+          <div class="metric"><dt>HTML reports</dt><dd>2</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="library frame">
+      <div class="library-header">
+        <h2>Browse audits</h2>
+        <div class="search" hidden>
+          <div class="search-field">
+            <input id="report-search" type="search" aria-label="Filter by audit or report" placeholder="Find an audit or report">
+          </div>
+        </div>
+      </div>
+      <p class="search-feedback" role="status"></p>
+      <section class="audit-group" id="group-governance"><header class="group-header"><h2 class="group-title">Governance</h2></header><section class="config-group"><header class="config-header"><h3>IAM user activity</h3><span class="status-pill success">Succeeded</span><span class="config-time"><time datetime="2026-12-06T01:32:00+00:00">2026-12-06 01:32 UTC</time></span><span class="config-count">1 report</span></header><p class="audit-description">21 fictional users across org-a, org-b, and org-c.</p><ul class="report-list"><li class="report-entry"><a class="report-link" href="hearth-iam-users.html"><span class="file-icon" aria-hidden="true"></span><span class="report-text"><strong>IAM users and access keys</strong><span>hearth-iam-users.html</span></span><span class="report-arrow" aria-hidden="true">↗</span></a></li></ul></section></section>
+<section class="audit-group" id="group-security"><header class="group-header"><h2 class="group-title">Security</h2></header><section class="config-group"><header class="config-header"><h3>WAF coverage</h3><span class="status-pill success">Succeeded</span><span class="config-time"><time datetime="2026-12-06T01:32:00+00:00">2026-12-06 01:32 UTC</time></span><span class="config-count">1 report</span></header><p class="audit-description">36 fictional AWS resources across org-a and org-b, with AWS WAF and Cloudflare coverage.</p><ul class="report-list"><li class="report-entry"><a class="report-link" href="hearth-waf.html"><span class="file-icon" aria-hidden="true"></span><span class="report-text"><strong>WAF coverage dashboard</strong><span>hearth-waf.html</span></span><span class="report-arrow" aria-hidden="true">↗</span></a></li></ul></section></section>
+    </div>
+  </main>
+  <script>
+    const search = document.querySelector("#report-search");
+    const feedback = document.querySelector(".search-feedback");
+    const groups = [...document.querySelectorAll(".config-group")].map((group) => ({
+      group,
+      config: group.querySelector("h3").textContent.toLowerCase(),
+      count: group.querySelector(".config-count"),
+      reports: [...group.querySelectorAll(".report-entry")].map((entry) => ({
+        entry, text: entry.textContent.toLowerCase(),
+      })),
+    }));
+    const sections = [...document.querySelectorAll(".audit-group")];
+    search.addEventListener("input", () => {
+      const query = search.value.trim().toLowerCase();
+      let totalVisible = 0;
+      for (const { group, config, count, reports } of groups) {
+        let visible = 0;
+        for (const { entry, text } of reports) {
+          entry.hidden = !config.includes(query) && !text.includes(query);
+          if (!entry.hidden) visible += 1;
+        }
+        group.hidden = visible === 0;
+        count.textContent = visible + (visible === 1 ? " file" : " files");
+        totalVisible += visible;
+      }
+      for (const section of sections) {
+        section.hidden = [...section.querySelectorAll(".config-group")].every((g) => g.hidden);
+      }
+      feedback.textContent = !query ? "" : totalVisible === 0 ? "Nothing matches your search." :
+        totalVisible + (totalVisible === 1 ? " matching file" : " matching files");
+    });
+    document.querySelector(".search").hidden = false;
+    for (const stamp of document.querySelectorAll("time[datetime]")) {
+      const moment = new Date(stamp.getAttribute("datetime"));
+      if (!isNaN(moment)) {
+        stamp.textContent = moment.toLocaleString([], {
+          dateStyle: "medium", timeStyle: "short",
+        });
+      }
+    }
+  </script>
+</body>
+</html>
