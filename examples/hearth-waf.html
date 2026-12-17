@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAF Coverage Audit · Fictional Example</title>
+<style>
+:root {
+  color-scheme: light;
+  --color-fg:#1d232b; --color-fg-muted:#667085; --color-bg:#f6f7f9; --color-panel:#fff; --color-border-line:#d8dde5;
+  --color-bad:#b42318; --c-aws:#3b82c4; --c-cf:#d98a2b; --c-both:#5aa469;
+  --font-anthropic-sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-anthropic-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --cds-font-size-title:1.75rem; --cds-font-size-heading:1.05rem; --cds-font-size-body:.875rem; --cds-font-size-caption:.75rem;
+  --cds-font-weight-medium:600; --cds-gap-xs:4px; --cds-gap-sm:8px; --cds-gap-md:12px; --cds-gap-lg:20px;
+  --cds-pad-md:12px; --cds-pad-lg:16px; --cds-radius:8px; --cds-ease-out:cubic-bezier(.2,.7,.2,1);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  color-scheme: dark; --color-fg:#e6e9ee; --color-fg-muted:#98a2b3; --color-bg:#12161c; --color-panel:#1b212a; --color-border-line:#2c3541;
+  --color-bad:#f97066; --c-aws:#6aa7e0; --c-cf:#e8a04a; --c-both:#76c083; } }
+:root[data-theme="dark"] {
+  color-scheme: dark; --color-fg:#e6e9ee; --color-fg-muted:#98a2b3; --color-bg:#12161c; --color-panel:#1b212a; --color-border-line:#2c3541;
+  --color-bad:#f97066; --c-aws:#6aa7e0; --c-cf:#e8a04a; --c-both:#76c083; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-body); line-height: 1.45; }
+.wa { --rowh: 36px; display: grid; gap: var(--cds-gap-lg); max-width: 1600px; margin: 0 auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); }
+.top { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+h1 { margin: 0; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); letter-spacing: -0.01em; }
+h2 { margin: 0 0 var(--cds-gap-xs); font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); }
+.takeaway { margin: var(--cds-gap-xs) 0 0; font-size: var(--cds-font-size-heading); line-height: 1.4; max-width: 62ch; }
+.sub { margin: var(--cds-gap-xs) 0 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+button, input, select { font: inherit; }
+.btn { padding: 7px 12px; cursor: pointer; color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
+.btn:hover { border-color: var(--color-fg-muted); }
+.layout { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: var(--cds-gap-lg); align-items: start; }
+.filters { position: sticky; top: 12px; display: grid; gap: var(--cds-gap-md); padding: var(--cds-pad-md); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-panel); max-height: calc(100vh - 2rem); overflow: auto; }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 2px; min-width: 0; }
+legend { padding: 0; font-size: var(--cds-font-size-caption); letter-spacing: .06em; text-transform: uppercase; color: var(--color-fg-muted); display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 2px; }
+.lnk { all: unset; cursor: pointer; font-size: var(--cds-font-size-caption); letter-spacing: 0; text-transform: none; color: var(--color-fg-muted); text-decoration: underline dotted; }
+.lnk:hover, .lnk:focus-visible { color: var(--color-fg); }
+.opt { display: flex; align-items: center; gap: 8px; padding: 3px 2px; cursor: pointer; min-width: 0; }
+.opt input { margin: 0; flex: none; width: 15px; height: 15px; }
+.opt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--dotc); }
+input[type=search] { width: 100%; padding: 7px 9px; color: var(--color-fg); background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
+.opts-scroll { max-height: 11rem; overflow: auto; display: grid; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: var(--cds-gap-sm); }
+.card { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 2px; padding: var(--cds-pad-md); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-panel); position: relative; overflow: hidden; }
+.card::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--dotc, var(--color-border-line)); }
+.card:hover { border-color: var(--color-fg-muted); }
+.card:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.card.on { border-color: var(--color-fg); box-shadow: inset 0 0 0 1px var(--color-fg); }
+.card .k { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); letter-spacing: .04em; text-transform: uppercase; }
+.card .v { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.card.none { background: color-mix(in srgb, var(--color-bad) 9%, var(--color-panel)); border-color: color-mix(in srgb, var(--color-bad) 45%, var(--color-border-line)); }
+.card.none .v { color: var(--color-bad); }
+.panel { padding: var(--cds-pad-lg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-panel); min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 var(--cds-gap-sm); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; background: var(--dotc); display: inline-block; }
+.charts { display: grid; gap: var(--cds-gap-md); }
+.bars { position: relative; min-height: 3rem; }
+.bars .msg { position: absolute; margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.brow { position: absolute; left: 0; right: 0; top: 0; height: var(--rowh); display: grid; grid-template-columns: minmax(5rem, 9.5rem) minmax(0, 1fr) minmax(7rem, 11.5rem); gap: 10px; align-items: center; }
+.blabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track { display: flex; height: 18px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--color-border-line) 55%, transparent); }
+.seg { display: block; height: 100%; width: 0; flex: none; }
+.seg-aws { background: var(--c-aws); } .seg-cf { background: var(--c-cf); } .seg-both { background: var(--c-both); } .seg-none { background: var(--color-bad); }
+.bnum { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bnum b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+@media (prefers-reduced-motion: no-preference) {
+  .brow { transition: transform .6s var(--cds-ease-out), opacity .45s ease; }
+  .seg { transition: width .6s var(--cds-ease-out); }
+}
+.tablewrap { overflow: auto; max-height: 26rem; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
+table.res { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); }
+table.res th { position: sticky; top: 0; z-index: 1; text-align: left; padding: 7px 10px; background: var(--color-panel); color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); letter-spacing: .04em; text-transform: uppercase; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+table.res td { padding: 6px 10px; border-bottom: 1px solid var(--color-border-line); vertical-align: top; max-width: 22rem; overflow-wrap: anywhere; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; color: #fff; white-space: nowrap; background: var(--dotc); }
+.note { margin: var(--cds-gap-xs) 0 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.s-aws { --dotc: var(--c-aws); } .s-cf { --dotc: var(--c-cf); } .s-both { --dotc: var(--c-both); } .s-none { --dotc: var(--color-bad); }
+@media (max-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .filters { position: static; max-height: none; }
+  .wa { --rowh: 52px; }
+  .brow { grid-template-columns: minmax(4.5rem, 7rem) minmax(0, 1fr); row-gap: 2px; }
+  .brow .bnum { grid-column: 1 / -1; text-align: left; }
+}
+</style>
+</head>
+<body>
+<div class="wa" id="wa">
+  <header class="top">
+    <div>
+      <h1>WAF Coverage Audit · Fictional Example</h1>
+      <p class="takeaway" id="takeaway">—</p>
+      <p class="sub" id="sub"></p>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn" id="export">Export CSV</button>
+      <button type="button" class="btn" id="theme" aria-label="Toggle light and dark mode">Theme</button>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="filters" aria-label="Filters">
+      <input type="search" id="q" placeholder="Search name, host, account, ARN" aria-label="Search resources">
+      <fieldset>
+        <legend>Status</legend>
+        <label class="opt s-aws"><input type="checkbox" data-filter="statuses" value="AWS WAF"><i class="dot"></i><span>AWS WAF</span></label>
+        <label class="opt s-cf"><input type="checkbox" data-filter="statuses" value="Cloudflare WAF"><i class="dot"></i><span>Cloudflare WAF</span></label>
+        <label class="opt s-both"><input type="checkbox" data-filter="statuses" value="Both"><i class="dot"></i><span>Both</span></label>
+        <label class="opt s-none"><input type="checkbox" data-filter="statuses" value="No WAF"><i class="dot"></i><span>No WAF</span></label>
+      </fieldset>
+      <fieldset>
+        <legend>Coverage</legend>
+        <label class="opt"><input type="checkbox" id="via" checked><span>Count WAF via CloudFront</span></label>
+      </fieldset>
+      <fieldset>
+        <legend><span>Organization</span><span><button type="button" class="lnk" data-all="orgs">all</button> · <button type="button" class="lnk" data-none="orgs">none</button></span></legend>
+        <div class="opts-scroll" id="org-filter"></div>
+      </fieldset>
+      <fieldset>
+        <legend><span>Service</span><span><button type="button" class="lnk" data-all="services">all</button> · <button type="button" class="lnk" data-none="services">none</button></span></legend>
+        <div class="opts-scroll" id="service-filter"></div>
+      </fieldset>
+      <button type="button" class="btn" id="reset">Reset filters</button>
+    </aside>
+    <main style="display:grid; gap: var(--cds-gap-lg); min-width:0;">
+      <section class="cards" aria-label="Summary">
+        <button type="button" class="card" data-card="total"><span class="k">Total</span><b class="v" id="card-total">—</b></button>
+        <button type="button" class="card s-aws" data-card="AWS WAF"><span class="k">AWS WAF</span><b class="v" id="card-aws">—</b></button>
+        <button type="button" class="card s-cf" data-card="Cloudflare WAF"><span class="k">Cloudflare WAF</span><b class="v" id="card-cloudflare">—</b></button>
+        <button type="button" class="card s-both" data-card="Both"><span class="k">Both</span><b class="v" id="card-both">—</b></button>
+        <button type="button" class="card none s-none" data-card="No WAF"><span class="k">No WAF</span><b class="v" id="card-none">—</b></button>
+      </section>
+      <section class="charts">
+        <div class="panel">
+          <h2>Coverage by service</h2>
+          <p class="legend"><span class="s-aws"><i></i>AWS WAF</span><span class="s-cf"><i></i>Cloudflare WAF</span><span class="s-both"><i></i>Both</span><span class="s-none"><i></i>No WAF</span></p>
+          <div class="bars" id="chart-service" role="img" aria-label="Stacked bars of resources by WAF status for each service"></div>
+        </div>
+        <div class="panel">
+          <h2>Coverage by organization</h2>
+          <div class="bars" id="chart-org" role="img" aria-label="Stacked bars of resources by WAF status for each organization"></div>
+        </div>
+        <div class="panel">
+          <h2>Accounts with the most unprotected resources</h2>
+          <div class="bars" id="chart-account" role="img" aria-label="Stacked bars for the twelve accounts with the most resources without a WAF"></div>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Resources in this view</h2>
+        <div class="tablewrap"><table class="res">
+          <thead><tr><th>Status</th><th>Service</th><th>Name</th><th>Org</th><th>Account</th><th>Region</th><th>Host</th></tr></thead>
+          <tbody id="resource-rows"></tbody>
+        </table></div>
+        <p class="note" id="table-note">—</p>
+      </section>
+    </main>
+  </div>
+</div>
+<script id="report-data" type="application/json">{"rows":[{"org":"org-a","account":"dev","account_id":"000000000002","region":"global","service":"CloudFront","name":"cdn-10","arn":"arn:aws:cloudfront::000000000002:distribution/cdn-10","host":"cdn-10.org-a.aws.example.test","hostnames":"cdn-10.org-a.aws.example.test","aws_waf_acl":"waf-dev","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-a.example.test","cloudflare_record":"cdn-10.org-a.example.test","cloudflare_waf":1,"search_text":"cdn-10 dev 000000000002 global cloudfront arn:aws:cloudfront::000000000002:distribution/cdn-10 cdn-10.org-a.aws.example.test waf-dev  org-a.example.test cdn-10.org-a.example.test"},{"org":"org-a","account":"dev","account_id":"000000000002","region":"global","service":"CloudFront","name":"cdn-14","arn":"arn:aws:cloudfront::000000000002:distribution/cdn-14","host":"cdn-14.org-a.aws.example.test","hostnames":"cdn-14.org-a.aws.example.test","aws_waf_acl":"waf-dev","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"lab-org-a.example.test","cloudflare_record":"cdn-14.lab-org-a.example.test","cloudflare_waf":0,"search_text":"cdn-14 dev 000000000002 global cloudfront arn:aws:cloudfront::000000000002:distribution/cdn-14 cdn-14.org-a.aws.example.test waf-dev  lab-org-a.example.test cdn-14.lab-org-a.example.test"},{"org":"org-a","account":"dev","account_id":"000000000002","region":"global","service":"CloudFront","name":"cdn-18","arn":"arn:aws:cloudfront::000000000002:distribution/cdn-18","host":"cdn-18.org-a.aws.example.test","hostnames":"cdn-18.org-a.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"","cloudflare_record":"","cloudflare_waf":0,"search_text":"cdn-18 dev 000000000002 global cloudfront arn:aws:cloudfront::000000000002:distribution/cdn-18 cdn-18.org-a.aws.example.test    "},{"org":"org-a","account":"dev","account_id":"000000000002","region":"us-west-2","service":"ALB","name":"web-11","arn":"arn:aws:elasticloadbalancing:us-west-2:000000000002:loadbalancer/app/web-11","host":"web-11.org-a.aws.example.test","hostnames":"web-11.org-a.aws.example.test","aws_waf_acl":"waf-dev","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-a.example.test","cloudflare_record":"web-11.org-a.example.test","cloudflare_waf":1,"search_text":"web-11 dev 000000000002 us-west-2 alb arn:aws:elasticloadbalancing:us-west-2:000000000002:loadbalancer/app/web-11 web-11.org-a.aws.example.test waf-dev  org-a.example.test web-11.org-a.example.test"},{"org":"org-a","account":"dev","account_id":"000000000002","region":"us-west-2","service":"ALB","name":"web-15","arn":"arn:aws:elasticloadbalancing:us-west-2:000000000002:loadbalancer/app/web-15","host":"web-15.org-a.aws.example.test","hostnames":"web-15.org-a.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"lab-org-a.example.test","cloudflare_record":"web-15.lab-org-a.example.test","cloudflare_waf":0,"search_text":"web-15 dev 000000000002 us-west-2 alb arn:aws:elasticloadbalancing:us-west-2:000000000002:loadbalancer/app/web-15 web-15.org-a.aws.example.test   lab-org-a.example.test web-15.lab-org-a.example.test"},{"org":"org-a","account":"dev","account_id":"000000000002","region":"us-west-2","service":"API Gateway","name":"api-12","arn":"arn:aws:apigateway:us-west-2::/restapis/api-12","host":"api-12.org-a.aws.example.test","hostnames":"api-12.org-a.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-a.example.test","cloudflare_record":"api-12.org-a.example.test","cloudflare_waf":1,"search_text":"api-12 dev 000000000002 us-west-2 api gateway arn:aws:apigateway:us-west-2::/restapis/api-12 api-12.org-a.aws.example.test   org-a.example.test api-12.org-a.example.test"},{"org":"org-a","account":"dev","account_id":"000000000002","region":"us-west-2","service":"API Gateway","name":"api-16","arn":"arn:aws:apigateway:us-west-2::/restapis/api-16","host":"api-16.org-a.aws.example.test","hostnames":"api-16.org-a.aws.example.test","aws_waf_acl":"","via_cloudfront":"cdn-10 (waf-dev)","via_has_waf":1,"cloudflare_zone":"","cloudflare_record":"","cloudflare_waf":0,"search_text":"api-16 dev 000000000002 us-west-2 api gateway arn:aws:apigateway:us-west-2::/restapis/api-16 api-16.org-a.aws.example.test  cdn-10 (waf-dev)  "},{"org":"org-a","account":"dev","account_id":"000000000002","region":"us-west-2","service":"AppSync","name":"graphql-13","arn":"arn:aws:appsync:us-west-2:000000000002:apis/graphql-13","host":"graphql-13.org-a.aws.example.test","hostnames":"graphql-13.org-a.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-a.example.test","cloudflare_record":"graphql-13.org-a.example.test","cloudflare_waf":1,"search_text":"graphql-13 dev 000000000002 us-west-2 appsync arn:aws:appsync:us-west-2:000000000002:apis/graphql-13 graphql-13.org-a.aws.example.test   org-a.example.test graphql-13.org-a.example.test"},{"org":"org-a","account":"dev","account_id":"000000000002","region":"us-west-2","service":"AppSync","name":"graphql-17","arn":"arn:aws:appsync:us-west-2:000000000002:apis/graphql-17","host":"graphql-17.org-a.aws.example.test","hostnames":"graphql-17.org-a.aws.example.test","aws_waf_acl":"waf-dev","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"","cloudflare_record":"","cloudflare_waf":0,"search_text":"graphql-17 dev 000000000002 us-west-2 appsync arn:aws:appsync:us-west-2:000000000002:apis/graphql-17 graphql-17.org-a.aws.example.test waf-dev   "},{"org":"org-a","account":"prod","account_id":"000000000001","region":"global","service":"CloudFront","name":"cdn-01","arn":"arn:aws:cloudfront::000000000001:distribution/cdn-01","host":"cdn-01.org-a.aws.example.test","hostnames":"cdn-01.org-a.aws.example.test","aws_waf_acl":"waf-prod","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-a.example.test","cloudflare_record":"cdn-01.org-a.example.test","cloudflare_waf":1,"search_text":"cdn-01 prod 000000000001 global cloudfront arn:aws:cloudfront::000000000001:distribution/cdn-01 cdn-01.org-a.aws.example.test waf-prod  org-a.example.test cdn-01.org-a.example.test"},{"org":"org-a","account":"prod","account_id":"000000000001","region":"global","service":"CloudFront","name":"cdn-05","arn":"arn:aws:cloudfront::000000000001:distribution/cdn-05","host":"cdn-05.org-a.aws.example.test","hostnames":"cdn-05.org-a.aws.example.test","aws_waf_acl":"waf-prod","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"lab-org-a.example.test","cloudflare_record":"cdn-05.lab-org-a.example.test","cloudflare_waf":0,"search_text":"cdn-05 prod 000000000001 global cloudfront arn:aws:cloudfront::000000000001:distribution/cdn-05 cdn-05.org-a.aws.example.test waf-prod  lab-org-a.example.test cdn-05.lab-org-a.example.test"},{"org":"org-a","account":"prod","account_id":"000000000001","region":"global","service":"CloudFront","name":"cdn-09","arn":"arn:aws:cloudfront::000000000001:distribution/cdn-09","host":"cdn-09.org-a.aws.example.test","hostnames":"cdn-09.org-a.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"","cloudflare_record":"","cloudflare_waf":0,"search_text":"cdn-09 prod 000000000001 global cloudfront arn:aws:cloudfront::000000000001:distribution/cdn-09 cdn-09.org-a.aws.example.test    "},{"org":"org-a","account":"prod","account_id":"000000000001","region":"us-east-1","service":"ALB","name":"web-02","arn":"arn:aws:elasticloadbalancing:us-east-1:000000000001:loadbalancer/app/web-02","host":"web-02.org-a.aws.example.test","hostnames":"web-02.org-a.aws.example.test","aws_waf_acl":"waf-prod","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-a.example.test","cloudflare_record":"web-02.org-a.example.test","cloudflare_waf":1,"search_text":"web-02 prod 000000000001 us-east-1 alb arn:aws:elasticloadbalancing:us-east-1:000000000001:loadbalancer/app/web-02 web-02.org-a.aws.example.test waf-prod  org-a.example.test web-02.org-a.example.test"},{"org":"org-a","account":"prod","account_id":"000000000001","region":"us-east-1","service":"ALB","name":"web-06","arn":"arn:aws:elasticloadbalancing:us-east-1:000000000001:loadbalancer/app/web-06","host":"web-06.org-a.aws.example.test","hostnames":"web-06.org-a.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"lab-org-a.example.test","cloudflare_record":"web-06.lab-org-a.example.test","cloudflare_waf":0,"search_text":"web-06 prod 000000000001 us-east-1 alb arn:aws:elasticloadbalancing:us-east-1:000000000001:loadbalancer/app/web-06 web-06.org-a.aws.example.test   lab-org-a.example.test web-06.lab-org-a.example.test"},{"org":"org-a","account":"prod","account_id":"000000000001","region":"us-east-1","service":"API Gateway","name":"api-03","arn":"arn:aws:apigateway:us-east-1::/restapis/api-03","host":"api-03.org-a.aws.example.test","hostnames":"api-03.org-a.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-a.example.test","cloudflare_record":"api-03.org-a.example.test","cloudflare_waf":1,"search_text":"api-03 prod 000000000001 us-east-1 api gateway arn:aws:apigateway:us-east-1::/restapis/api-03 api-03.org-a.aws.example.test   org-a.example.test api-03.org-a.example.test"},{"org":"org-a","account":"prod","account_id":"000000000001","region":"us-east-1","service":"API Gateway","name":"api-07","arn":"arn:aws:apigateway:us-east-1::/restapis/api-07","host":"api-07.org-a.aws.example.test","hostnames":"api-07.org-a.aws.example.test","aws_waf_acl":"","via_cloudfront":"cdn-01 (waf-prod)","via_has_waf":1,"cloudflare_zone":"","cloudflare_record":"","cloudflare_waf":0,"search_text":"api-07 prod 000000000001 us-east-1 api gateway arn:aws:apigateway:us-east-1::/restapis/api-07 api-07.org-a.aws.example.test  cdn-01 (waf-prod)  "},{"org":"org-a","account":"prod","account_id":"000000000001","region":"us-east-1","service":"AppSync","name":"graphql-04","arn":"arn:aws:appsync:us-east-1:000000000001:apis/graphql-04","host":"graphql-04.org-a.aws.example.test","hostnames":"graphql-04.org-a.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-a.example.test","cloudflare_record":"graphql-04.org-a.example.test","cloudflare_waf":1,"search_text":"graphql-04 prod 000000000001 us-east-1 appsync arn:aws:appsync:us-east-1:000000000001:apis/graphql-04 graphql-04.org-a.aws.example.test   org-a.example.test graphql-04.org-a.example.test"},{"org":"org-a","account":"prod","account_id":"000000000001","region":"us-east-1","service":"AppSync","name":"graphql-08","arn":"arn:aws:appsync:us-east-1:000000000001:apis/graphql-08","host":"graphql-08.org-a.aws.example.test","hostnames":"graphql-08.org-a.aws.example.test","aws_waf_acl":"waf-prod","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"","cloudflare_record":"","cloudflare_waf":0,"search_text":"graphql-08 prod 000000000001 us-east-1 appsync arn:aws:appsync:us-east-1:000000000001:apis/graphql-08 graphql-08.org-a.aws.example.test waf-prod   "},{"org":"org-b","account":"dev","account_id":"000000000004","region":"global","service":"CloudFront","name":"cdn-10","arn":"arn:aws:cloudfront::000000000004:distribution/cdn-10","host":"cdn-10.org-b.aws.example.test","hostnames":"cdn-10.org-b.aws.example.test","aws_waf_acl":"waf-dev","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-b.example.test","cloudflare_record":"cdn-10.org-b.example.test","cloudflare_waf":1,"search_text":"cdn-10 dev 000000000004 global cloudfront arn:aws:cloudfront::000000000004:distribution/cdn-10 cdn-10.org-b.aws.example.test waf-dev  org-b.example.test cdn-10.org-b.example.test"},{"org":"org-b","account":"dev","account_id":"000000000004","region":"global","service":"CloudFront","name":"cdn-14","arn":"arn:aws:cloudfront::000000000004:distribution/cdn-14","host":"cdn-14.org-b.aws.example.test","hostnames":"cdn-14.org-b.aws.example.test","aws_waf_acl":"waf-dev","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"lab-org-b.example.test","cloudflare_record":"cdn-14.lab-org-b.example.test","cloudflare_waf":0,"search_text":"cdn-14 dev 000000000004 global cloudfront arn:aws:cloudfront::000000000004:distribution/cdn-14 cdn-14.org-b.aws.example.test waf-dev  lab-org-b.example.test cdn-14.lab-org-b.example.test"},{"org":"org-b","account":"dev","account_id":"000000000004","region":"global","service":"CloudFront","name":"cdn-18","arn":"arn:aws:cloudfront::000000000004:distribution/cdn-18","host":"cdn-18.org-b.aws.example.test","hostnames":"cdn-18.org-b.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"","cloudflare_record":"","cloudflare_waf":0,"search_text":"cdn-18 dev 000000000004 global cloudfront arn:aws:cloudfront::000000000004:distribution/cdn-18 cdn-18.org-b.aws.example.test    "},{"org":"org-b","account":"dev","account_id":"000000000004","region":"us-west-2","service":"ALB","name":"web-11","arn":"arn:aws:elasticloadbalancing:us-west-2:000000000004:loadbalancer/app/web-11","host":"web-11.org-b.aws.example.test","hostnames":"web-11.org-b.aws.example.test","aws_waf_acl":"waf-dev","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-b.example.test","cloudflare_record":"web-11.org-b.example.test","cloudflare_waf":1,"search_text":"web-11 dev 000000000004 us-west-2 alb arn:aws:elasticloadbalancing:us-west-2:000000000004:loadbalancer/app/web-11 web-11.org-b.aws.example.test waf-dev  org-b.example.test web-11.org-b.example.test"},{"org":"org-b","account":"dev","account_id":"000000000004","region":"us-west-2","service":"ALB","name":"web-15","arn":"arn:aws:elasticloadbalancing:us-west-2:000000000004:loadbalancer/app/web-15","host":"web-15.org-b.aws.example.test","hostnames":"web-15.org-b.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"lab-org-b.example.test","cloudflare_record":"web-15.lab-org-b.example.test","cloudflare_waf":0,"search_text":"web-15 dev 000000000004 us-west-2 alb arn:aws:elasticloadbalancing:us-west-2:000000000004:loadbalancer/app/web-15 web-15.org-b.aws.example.test   lab-org-b.example.test web-15.lab-org-b.example.test"},{"org":"org-b","account":"dev","account_id":"000000000004","region":"us-west-2","service":"API Gateway","name":"api-12","arn":"arn:aws:apigateway:us-west-2::/restapis/api-12","host":"api-12.org-b.aws.example.test","hostnames":"api-12.org-b.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-b.example.test","cloudflare_record":"api-12.org-b.example.test","cloudflare_waf":1,"search_text":"api-12 dev 000000000004 us-west-2 api gateway arn:aws:apigateway:us-west-2::/restapis/api-12 api-12.org-b.aws.example.test   org-b.example.test api-12.org-b.example.test"},{"org":"org-b","account":"dev","account_id":"000000000004","region":"us-west-2","service":"API Gateway","name":"api-16","arn":"arn:aws:apigateway:us-west-2::/restapis/api-16","host":"api-16.org-b.aws.example.test","hostnames":"api-16.org-b.aws.example.test","aws_waf_acl":"","via_cloudfront":"cdn-10 (waf-dev)","via_has_waf":1,"cloudflare_zone":"","cloudflare_record":"","cloudflare_waf":0,"search_text":"api-16 dev 000000000004 us-west-2 api gateway arn:aws:apigateway:us-west-2::/restapis/api-16 api-16.org-b.aws.example.test  cdn-10 (waf-dev)  "},{"org":"org-b","account":"dev","account_id":"000000000004","region":"us-west-2","service":"AppSync","name":"graphql-13","arn":"arn:aws:appsync:us-west-2:000000000004:apis/graphql-13","host":"graphql-13.org-b.aws.example.test","hostnames":"graphql-13.org-b.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-b.example.test","cloudflare_record":"graphql-13.org-b.example.test","cloudflare_waf":1,"search_text":"graphql-13 dev 000000000004 us-west-2 appsync arn:aws:appsync:us-west-2:000000000004:apis/graphql-13 graphql-13.org-b.aws.example.test   org-b.example.test graphql-13.org-b.example.test"},{"org":"org-b","account":"dev","account_id":"000000000004","region":"us-west-2","service":"AppSync","name":"graphql-17","arn":"arn:aws:appsync:us-west-2:000000000004:apis/graphql-17","host":"graphql-17.org-b.aws.example.test","hostnames":"graphql-17.org-b.aws.example.test","aws_waf_acl":"waf-dev","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"","cloudflare_record":"","cloudflare_waf":0,"search_text":"graphql-17 dev 000000000004 us-west-2 appsync arn:aws:appsync:us-west-2:000000000004:apis/graphql-17 graphql-17.org-b.aws.example.test waf-dev   "},{"org":"org-b","account":"prod","account_id":"000000000003","region":"global","service":"CloudFront","name":"cdn-01","arn":"arn:aws:cloudfront::000000000003:distribution/cdn-01","host":"cdn-01.org-b.aws.example.test","hostnames":"cdn-01.org-b.aws.example.test","aws_waf_acl":"waf-prod","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-b.example.test","cloudflare_record":"cdn-01.org-b.example.test","cloudflare_waf":1,"search_text":"cdn-01 prod 000000000003 global cloudfront arn:aws:cloudfront::000000000003:distribution/cdn-01 cdn-01.org-b.aws.example.test waf-prod  org-b.example.test cdn-01.org-b.example.test"},{"org":"org-b","account":"prod","account_id":"000000000003","region":"global","service":"CloudFront","name":"cdn-05","arn":"arn:aws:cloudfront::000000000003:distribution/cdn-05","host":"cdn-05.org-b.aws.example.test","hostnames":"cdn-05.org-b.aws.example.test","aws_waf_acl":"waf-prod","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"lab-org-b.example.test","cloudflare_record":"cdn-05.lab-org-b.example.test","cloudflare_waf":0,"search_text":"cdn-05 prod 000000000003 global cloudfront arn:aws:cloudfront::000000000003:distribution/cdn-05 cdn-05.org-b.aws.example.test waf-prod  lab-org-b.example.test cdn-05.lab-org-b.example.test"},{"org":"org-b","account":"prod","account_id":"000000000003","region":"global","service":"CloudFront","name":"cdn-09","arn":"arn:aws:cloudfront::000000000003:distribution/cdn-09","host":"cdn-09.org-b.aws.example.test","hostnames":"cdn-09.org-b.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"","cloudflare_record":"","cloudflare_waf":0,"search_text":"cdn-09 prod 000000000003 global cloudfront arn:aws:cloudfront::000000000003:distribution/cdn-09 cdn-09.org-b.aws.example.test    "},{"org":"org-b","account":"prod","account_id":"000000000003","region":"us-east-1","service":"ALB","name":"web-02","arn":"arn:aws:elasticloadbalancing:us-east-1:000000000003:loadbalancer/app/web-02","host":"web-02.org-b.aws.example.test","hostnames":"web-02.org-b.aws.example.test","aws_waf_acl":"waf-prod","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-b.example.test","cloudflare_record":"web-02.org-b.example.test","cloudflare_waf":1,"search_text":"web-02 prod 000000000003 us-east-1 alb arn:aws:elasticloadbalancing:us-east-1:000000000003:loadbalancer/app/web-02 web-02.org-b.aws.example.test waf-prod  org-b.example.test web-02.org-b.example.test"},{"org":"org-b","account":"prod","account_id":"000000000003","region":"us-east-1","service":"ALB","name":"web-06","arn":"arn:aws:elasticloadbalancing:us-east-1:000000000003:loadbalancer/app/web-06","host":"web-06.org-b.aws.example.test","hostnames":"web-06.org-b.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"lab-org-b.example.test","cloudflare_record":"web-06.lab-org-b.example.test","cloudflare_waf":0,"search_text":"web-06 prod 000000000003 us-east-1 alb arn:aws:elasticloadbalancing:us-east-1:000000000003:loadbalancer/app/web-06 web-06.org-b.aws.example.test   lab-org-b.example.test web-06.lab-org-b.example.test"},{"org":"org-b","account":"prod","account_id":"000000000003","region":"us-east-1","service":"API Gateway","name":"api-03","arn":"arn:aws:apigateway:us-east-1::/restapis/api-03","host":"api-03.org-b.aws.example.test","hostnames":"api-03.org-b.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-b.example.test","cloudflare_record":"api-03.org-b.example.test","cloudflare_waf":1,"search_text":"api-03 prod 000000000003 us-east-1 api gateway arn:aws:apigateway:us-east-1::/restapis/api-03 api-03.org-b.aws.example.test   org-b.example.test api-03.org-b.example.test"},{"org":"org-b","account":"prod","account_id":"000000000003","region":"us-east-1","service":"API Gateway","name":"api-07","arn":"arn:aws:apigateway:us-east-1::/restapis/api-07","host":"api-07.org-b.aws.example.test","hostnames":"api-07.org-b.aws.example.test","aws_waf_acl":"","via_cloudfront":"cdn-01 (waf-prod)","via_has_waf":1,"cloudflare_zone":"","cloudflare_record":"","cloudflare_waf":0,"search_text":"api-07 prod 000000000003 us-east-1 api gateway arn:aws:apigateway:us-east-1::/restapis/api-07 api-07.org-b.aws.example.test  cdn-01 (waf-prod)  "},{"org":"org-b","account":"prod","account_id":"000000000003","region":"us-east-1","service":"AppSync","name":"graphql-04","arn":"arn:aws:appsync:us-east-1:000000000003:apis/graphql-04","host":"graphql-04.org-b.aws.example.test","hostnames":"graphql-04.org-b.aws.example.test","aws_waf_acl":"","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"org-b.example.test","cloudflare_record":"graphql-04.org-b.example.test","cloudflare_waf":1,"search_text":"graphql-04 prod 000000000003 us-east-1 appsync arn:aws:appsync:us-east-1:000000000003:apis/graphql-04 graphql-04.org-b.aws.example.test   org-b.example.test graphql-04.org-b.example.test"},{"org":"org-b","account":"prod","account_id":"000000000003","region":"us-east-1","service":"AppSync","name":"graphql-08","arn":"arn:aws:appsync:us-east-1:000000000003:apis/graphql-08","host":"graphql-08.org-b.aws.example.test","hostnames":"graphql-08.org-b.aws.example.test","aws_waf_acl":"waf-prod","via_cloudfront":"","via_has_waf":0,"cloudflare_zone":"","cloudflare_record":"","cloudflare_waf":0,"search_text":"graphql-08 prod 000000000003 us-east-1 appsync arn:aws:appsync:us-east-1:000000000003:apis/graphql-08 graphql-08.org-b.aws.example.test waf-prod   "}],"generated_at":"2026-12-17T01:17:33.178354+00:00"}</script>
+<script>
+const DATA = JSON.parse(document.getElementById("report-data").textContent);
+const ROWS = DATA.rows;
+const $ = id => document.getElementById(id);
+const STATUSES = ["AWS WAF", "Cloudflare WAF", "Both", "No WAF"];
+const fmt = n => Number(n).toLocaleString();
+const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const uniq = key => [...new Set(ROWS.map(r => r[key]))].sort();
+const ORGS = uniq("org"), SERVICES = uniq("service");
+const state = { statuses: new Set(STATUSES), orgs: new Set(ORGS), services: new Set(SERVICES), via: true, q: "" };
+
+function statusOf(r) {
+  const aws = !!r.aws_waf_acl || (state.via && Number(r.via_has_waf) === 1);
+  const cf = Number(r.cloudflare_waf) === 1;
+  return aws && cf ? "Both" : aws ? "AWS WAF" : cf ? "Cloudflare WAF" : "No WAF";
+}
+function group(view, keyOf, labelOf) {
+  const groups = new Map();
+  view.forEach(r => {
+    const k = keyOf(r);
+    let g = groups.get(k);
+    if (!g) { g = { key: k, label: labelOf(r), aws: 0, cloudflare: 0, both: 0, none: 0, total: 0 }; groups.set(k, g); }
+    g.total++;
+    if (r.status === "AWS WAF") g.aws++; else if (r.status === "Cloudflare WAF") g.cloudflare++;
+    else if (r.status === "Both") g.both++; else g.none++;
+  });
+  return [...groups.values()]
+    .map(g => ({ ...g, covered_pct: Math.round((g.total - g.none) / g.total * 100) }))
+    .sort((a, b) => b.none - a.none || b.total - a.total || a.label.localeCompare(b.label));
+}
+function compute() {
+  const q = state.q.trim().toLowerCase();
+  const view = [];
+  ROWS.forEach((r, i) => {
+    const status = statusOf(r);
+    if (!state.statuses.has(status) || !state.orgs.has(r.org) || !state.services.has(r.service)) return;
+    if (q && !r.search_text.includes(q)) return;
+    view.push({ ...r, rid: i, status });
+  });
+  const s = { total: view.length, aws: 0, cloudflare: 0, both: 0, none: 0 };
+  view.forEach(r => { if (r.status === "AWS WAF") s.aws++; else if (r.status === "Cloudflare WAF") s.cloudflare++; else if (r.status === "Both") s.both++; else s.none++; });
+  s.none_pct = s.total ? Math.round(s.none / s.total * 100) : 0;
+  const order = { "No WAF": 0, "AWS WAF": 1, "Cloudflare WAF": 2, "Both": 3 };
+  return {
+    view, summary: s,
+    byService: group(view, r => r.service, r => r.service),
+    byOrg: group(view, r => r.org, r => r.org),
+    byAccount: group(view, r => r.account_id, r => r.account).slice(0, 12),
+    resources: [...view].sort((a, b) => order[a.status] - order[b.status] || a.service.localeCompare(b.service) || a.name.localeCompare(b.name)),
+  };
+}
+
+// ---- filters ----
+function buildList(id, values, group) {
+  $(id).replaceChildren(...values.map(v => {
+    const label = document.createElement("label"); label.className = "opt";
+    const box = document.createElement("input"); box.type = "checkbox"; box.value = v; box.dataset.filter = group;
+    const text = document.createElement("span"); text.textContent = v; text.title = v;
+    label.append(box, text); return label;
+  }));
+}
+buildList("org-filter", ORGS, "orgs");
+buildList("service-filter", SERVICES, "services");
+function syncControls() {
+  document.querySelectorAll("input[data-filter]").forEach(i => { i.checked = state[i.dataset.filter].has(i.value); });
+  $("via").checked = state.via;
+  const only = state.statuses.size === 1 ? [...state.statuses][0] : null;
+  document.querySelectorAll("[data-card]").forEach(c => {
+    const on = c.dataset.card === "total" ? state.statuses.size === STATUSES.length : only === c.dataset.card;
+    c.classList.toggle("on", on); c.setAttribute("aria-pressed", String(on));
+  });
+}
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.matches("input[data-filter]")) {
+    state[t.dataset.filter] = new Set([...document.querySelectorAll(`input[data-filter="${t.dataset.filter}"]:checked`)].map(i => i.value));
+  } else if (t.id === "via") state.via = t.checked; else return;
+  render();
+});
+document.addEventListener("click", e => {
+  const card = e.target.closest("[data-card]");
+  if (card) {
+    const only = state.statuses.size === 1 ? [...state.statuses][0] : null;
+    state.statuses = (card.dataset.card === "total" || only === card.dataset.card) ? new Set(STATUSES) : new Set([card.dataset.card]);
+    render(); return;
+  }
+  const all = e.target.closest("[data-all]");
+  if (all) { state[all.dataset.all] = new Set(all.dataset.all === "orgs" ? ORGS : SERVICES); render(); return; }
+  const none = e.target.closest("[data-none]");
+  if (none) { state[none.dataset.none] = new Set(); render(); return; }
+  if (e.target.closest("#reset")) {
+    Object.assign(state, { statuses: new Set(STATUSES), orgs: new Set(ORGS), services: new Set(SERVICES), via: true, q: "" });
+    $("q").value = ""; render();
+  }
+});
+let timer = null;
+$("q").addEventListener("input", e => { clearTimeout(timer); const v = e.target.value; timer = setTimeout(() => { state.q = v; render(); }, 150); });
+
+// ---- charts: persistent rows so bars slide and resize instead of redrawing ----
+const SEGS = [["aws", "seg-aws", "AWS WAF"], ["cloudflare", "seg-cf", "Cloudflare WAF"], ["both", "seg-both", "Both"], ["none", "seg-none", "No WAF"]];
+function makeRow() {
+  const el = document.createElement("div"); el.className = "brow";
+  const label = document.createElement("span"); label.className = "blabel";
+  const track = document.createElement("div"); track.className = "track";
+  const segs = {};
+  SEGS.forEach(([f, c]) => { const s = document.createElement("i"); s.className = "seg " + c; s.style.width = "0%"; segs[f] = s; track.append(s); });
+  const num = document.createElement("span"); num.className = "bnum";
+  const none = document.createElement("b"), pct = document.createElement("span");
+  num.append(none, " no WAF · ", pct, " covered");
+  el.append(label, track, num);
+  return { el, label, segs, none, pct };
+}
+function makeChart(id) {
+  const el = $(id), rows = new Map();
+  const msg = document.createElement("p"); msg.className = "msg"; msg.textContent = "Nothing matches the current filters."; msg.hidden = true;
+  el.append(msg);
+  return data => {
+    const h = parseFloat(getComputedStyle($("wa")).getPropertyValue("--rowh")) || 36;
+    el.style.height = Math.max(data.length * h, 48) + "px";
+    msg.hidden = data.length > 0;
+    const max = Math.max(1, ...data.map(r => r.total)), seen = new Set();
+    data.forEach((r, i) => {
+      seen.add(r.key);
+      let item = rows.get(r.key);
+      if (!item) {
+        item = makeRow(); rows.set(r.key, item);
+        item.el.style.opacity = "0"; item.el.style.transform = `translateY(${i * h}px)`;
+        el.append(item.el); void item.el.offsetWidth;
+      }
+      item.label.textContent = r.label; item.label.title = r.label;
+      item.none.textContent = fmt(r.none); item.pct.textContent = r.covered_pct + "%";
+      item.el.style.opacity = "1"; item.el.style.transform = `translateY(${i * h}px)`;
+      SEGS.forEach(([f, , name]) => { item.segs[f].style.width = (r[f] / max * 100) + "%"; item.segs[f].title = `${name}: ${fmt(r[f])}`; });
+    });
+    for (const [k, item] of [...rows]) {
+      if (seen.has(k)) continue;
+      rows.delete(k); item.el.style.opacity = "0";
+      setTimeout(() => item.el.remove(), REDUCE ? 0 : 500);
+    }
+  };
+}
+const drawService = makeChart("chart-service"), drawOrg = makeChart("chart-org"), drawAccount = makeChart("chart-account");
+
+const PILL = { "AWS WAF": "s-aws", "Cloudflare WAF": "s-cf", "Both": "s-both", "No WAF": "s-none" };
+const LIMIT = 150;
+let current = null;
+function render() {
+  current = compute();
+  const { summary: s } = current;
+  syncControls();
+  ["total", "aws", "cloudflare", "both", "none"].forEach(k => { $("card-" + k).textContent = fmt(s[k]); });
+  $("takeaway").textContent = s.total
+    ? `${fmt(s.none)} of ${fmt(s.total)} public resources in this view (${s.none_pct}%) have no WAF in front of them.`
+    : "Nothing matches these filters.";
+  drawService(current.byService); drawOrg(current.byOrg); drawAccount(current.byAccount);
+  const body = $("resource-rows");
+  if (!current.resources.length) {
+    const tr = document.createElement("tr"), td = document.createElement("td");
+    td.colSpan = 7; td.textContent = "No resources match these filters."; tr.append(td); body.replaceChildren(tr);
+  } else {
+    body.replaceChildren(...current.resources.slice(0, LIMIT).map(r => {
+      const tr = document.createElement("tr");
+      const st = document.createElement("td"), pill = document.createElement("span");
+      pill.className = "pill " + (PILL[r.status] || ""); pill.textContent = r.status; st.append(pill); tr.append(st);
+      [r.service, r.name, r.org, r.account, r.region, r.host].forEach(v => { const td = document.createElement("td"); td.textContent = v || ""; tr.append(td); });
+      return tr;
+    }));
+  }
+  $("table-note").textContent = s.total > LIMIT
+    ? `Showing the first ${LIMIT} of ${fmt(s.total)} resources, No WAF first. Export CSV for all of them.`
+    : "All resources in this view are listed, No WAF first.";
+}
+
+// ---- export and theme ----
+const csvCell = v => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+$("export").addEventListener("click", () => {
+  const header = ["org", "account", "account_id", "region", "service", "name", "arn", "hostnames", "aws_waf_acl", "aws_waf_via_cloudfront", "cloudflare_zone", "cloudflare_record", "status"];
+  const lines = [header.join(",")].concat(current.view.map(r => [r.org, r.account, r.account_id, r.region, r.service, r.name, r.arn, r.hostnames, r.aws_waf_acl, r.via_cloudfront, r.cloudflare_zone, r.cloudflare_record, r.status].map(csvCell).join(",")));
+  const url = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a"); a.href = url; a.download = "waf-coverage-filtered.csv"; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+function setTheme(t) { document.documentElement.dataset.theme = t; try { localStorage.setItem("waf-theme", t); } catch (e) {} }
+let saved = null; try { saved = localStorage.getItem("waf-theme"); } catch (e) {}
+if (saved) document.documentElement.dataset.theme = saved;
+$("theme").addEventListener("click", () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  setTheme(dark ? "light" : "dark");
+});
+$("sub").textContent = "Public AWS resources matched to AWS WAF and Cloudflare WAF · generated " + new Date(DATA.generated_at).toLocaleString();
+render();
+</script>
+</body>
+</html>

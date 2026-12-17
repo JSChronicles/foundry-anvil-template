@@ -34,6 +34,7 @@ This repository is a consumer starter for [Anvil](https://github.com/JSChronicle
   - [yaml](./yaml/) - Configuration files Anvil uses to run tasks and processors across accounts.
   - [tasks](./tasks/) - Universal and provider-specific custom tasks that run across your configured targets.
   - [processors](./processors/) - Post-run processors that read Anvil result data and generate follow-up artifacts such as reports, summaries, or findings.
+  - [hearth](./hearth/) - Opt-in example for publishing Anvil audit reports to GitHub Pages.
 - Registered entry-point groups for universal tasks, the provider task packages
   in this template, and processors.
 - Example GitHub Actions workflows you can adapt for your own environments.
@@ -87,6 +88,26 @@ for provider configurations and workflows.
 For a complete GitHub Actions example that runs Anvil with AWS OIDC and uploads
 the generated JSON results as workflow artifacts, see
 [`examples/github-actions`](./examples/github-actions/README.md).
+
+### Publish audit reports with Anvil Hearth
+
+Anvil processors turn audit results into HTML reports (or any type you want). Hearth publishes those
+reports to GitHub Pages and builds an index so your team can browse them and see
+when each report was last refreshed. Choose which Anvil configs under `yaml/`
+to run and which processors to use in [`hearth/config.yaml`](./hearth/config.yaml).
+
+The template includes examples for inactive AWS accounts and IAM users.
+You can refresh reports on a schedule or run selected audits from GitHub
+Actions. Reports from audits you skip stay available on the site.
+
+Download either sample and open it in your browser to try the charts and filters.
+
+- [IAM users report](./examples/hearth-iam-users.html) with 21 users across three organizations.
+- [WAF coverage report](./examples/hearth-waf.html) with 36 resources across two organizations, including AWS WAF and Cloudflare coverage.
+
+Hearth is opt-in. To enable it, copy the workflow example into
+`.github/workflows/` and choose **GitHub Actions** as your Pages source.
+[Workflow example](./examples/github-actions/hearth.yaml) · [Setup guide](./hearth/README.md)
 
 
 <!-- MARKDOWN LINKS & IMAGES -->

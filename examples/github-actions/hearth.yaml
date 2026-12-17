@@ -1,0 +1,199 @@
+# Copy this file to .github/workflows to enable Anvil Hearth.
+name: Anvil Hearth
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Mondays at 7:00 AM US Central (DST-aware via the timezone field): every audit.
+    - cron: "0 7 * * 1"
+      timezone: "America/Chicago"
+    # Every other day at 7:00 AM: only audits marked `schedule: daily` in
+    # hearth/config.yaml. Keep this string equal to DAILY_CRON below.
+    - cron: "0 7 * * 0,2-6"
+      timezone: "America/Chicago"
+  workflow_dispatch:
+    inputs:
+      audits:
+        type: string
+        description: >-
+          Audit ids to run, comma-separated (for example waf-coverage), or "all".
+          Audits not listed keep their reports from the last run.
+        required: false
+        default: all
+      log_level:
+        type: choice
+        description: Anvil log level
+        required: false
+        default: default
+        options:
+          - default
+          - DEBUG
+          - INFO
+          - WARNING
+          - ERROR
+          - CRITICAL
+
+concurrency:
+  group: audit-reports
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  ANVIL_LOG_LEVEL: ${{ inputs.log_level }}
+  DAILY_CRON: "0 7 * * 0,2-6"
+
+jobs:
+  audits:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+      actions: read # find and download the previous run's site data
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Anvil
+        id: setup-anvil
+        uses: JSChronicles/setup-anvil@v0.4.13
+
+      - name: Resolve audit selection
+        env:
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+          INPUT_AUDITS: ${{ inputs.audits }}
+        run: |
+          set -euo pipefail
+          flag=""
+          value=""
+          if [ "$EVENT" = "schedule" ] && [ "$CRON" = "$DAILY_CRON" ]; then
+            flag="--schedule"
+            value="daily"
+          elif [ "$EVENT" = "workflow_dispatch" ] && [ -n "$INPUT_AUDITS" ] \
+              && [ "$INPUT_AUDITS" != "all" ]; then
+            flag="--audits"
+            value="$INPUT_AUDITS"
+          fi
+          echo "Selection: ${flag:-all audits} ${value}"
+          {
+            echo "ANVIL_SELECT_FLAG=${flag}"
+            echo "ANVIL_SELECT_VALUE=${value}"
+          } >> "$GITHUB_ENV"
+
+      - name: Validate Anvil tasks and processors
+        env:
+          ANVIL_VERSION: ${{ steps.setup-anvil.outputs.anvil-version }}
+        run: |
+          log_args=()
+          if [ -n "${ANVIL_LOG_LEVEL}" ] && [ "${ANVIL_LOG_LEVEL}" != "default" ]; then
+            log_args=(--log-level "${ANVIL_LOG_LEVEL}")
+          fi
+
+          echo "Installed Anvil ${ANVIL_VERSION}"
+          anvil validate --tasks "${log_args[@]}"
+          anvil validate --processors "${log_args[@]}"
+
+      - name: Configure AWS credentials
+        if: vars.ANVIL_AWS_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: ${{ vars.ANVIL_AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          mask-aws-account-id: true
+
+      # Reuse the newest saved site data. A partial run needs it to carry the
+      # other audits forward; a full run uses it to keep an audit's last good
+      # reports when that audit fails.
+      - name: Fetch previous site data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/previous"
+          for run_id in $(gh run list --workflow hearth.yaml --limit 20 \
+              --json databaseId --jq '.[].databaseId'); do
+            [ "$run_id" = "${GITHUB_RUN_ID}" ] && continue
+            if gh run download "$run_id" --name site-data --dir "${RUNNER_TEMP}/previous" 2>/dev/null; then
+              echo "Using saved site data from run ${run_id}"
+              exit 0
+            fi
+          done
+          if [ -n "${ANVIL_SELECT_FLAG}" ]; then
+            echo "::error::No earlier run has saved site data. Run all audits once first."
+            exit 1
+          fi
+          echo "::warning::No earlier run has saved site data; failed audits will have no fallback."
+
+      - name: Run audits and build site
+        id: site
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+        run: |
+          site="$(mktemp -d "${RUNNER_TEMP}/audit-site.XXXXXX")"
+          log_args=()
+          if [ -n "${ANVIL_LOG_LEVEL}" ] && [ "${ANVIL_LOG_LEVEL}" != "default" ]; then
+            log_args=(--log-level "${ANVIL_LOG_LEVEL}")
+          fi
+          audit_args=()
+          if [ -n "${ANVIL_SELECT_FLAG}" ]; then
+            audit_args=("${ANVIL_SELECT_FLAG}" "${ANVIL_SELECT_VALUE}")
+          fi
+          status=0
+          uv run --no-project --with pyyaml python hearth/audit_tool.py \
+            --site "$site" --run-url "$RUN_URL" \
+            --previous "${RUNNER_TEMP}/previous" \
+            "${log_args[@]}" "${audit_args[@]}" || status=$?
+          if [[ -f "$site/index.html" ]]; then
+            echo "path=$site" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$status"
+
+      - name: Upload Anvil JSON results
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: audit-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: results/**/*
+          if-no-files-found: warn
+          retention-days: 30
+
+      # Kept so a later single-audit run can carry these reports forward.
+      - name: Upload site data
+        if: ${{ !cancelled() && steps.site.outputs.path != '' }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: site-data
+          path: ${{ steps.site.outputs.path }}
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Upload Pages artifact
+        id: upload
+        if: ${{ !cancelled() && steps.site.outputs.path != '' }}
+        uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: ${{ steps.site.outputs.path }}
+
+  deploy:
+    needs: audits
+    if: ${{ !cancelled() && needs.audits.outputs.artifact_id != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy reports
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1
