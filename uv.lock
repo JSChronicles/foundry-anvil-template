@@ -4,16 +4,16 @@ requires-python = "==3.14.*"
 
 [[package]]
 name = "anvil"
-version = "0.44.1"
+version = "0.45.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema" },
     { name = "pyyaml" },
     { name = "rich" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/71/f0/cd17e86fa3f6c1937d9e5e06e03f3cda59841a2c93bef88a78415fc94802/anvil-0.44.1.tar.gz", hash = "sha256:dc9ca34119ee24ed17571fd36bbd049f56c219da0f42765eb5f66caabdd86b22", size = 254826, upload-time = "2026-12-13T22:57:45.193Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e2/55/9523753e6fc2b7521c081f96a56e47def44251e8f99b29f77319aaf5fd52/anvil-0.45.0.tar.gz", hash = "sha256:eee69f1eb5f53c1d9b6dd0586e2708bc1442edd8e74d07fa09b251cee84e33c2", size = 319586, upload-time = "2026-12-19T06:53:20.974Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b7/1e/80eff493fa963e42ac26ce162ae6aeeda52399982757613ecb8e1af922ef/anvil-0.44.1-py3-none-any.whl", hash = "sha256:d0cf9ef51affd2b8ce0249b3cb95ea2d2d81cabc9c41b96a27d02a4e16f6d6b6", size = 337380, upload-time = "2026-12-13T22:57:44.065Z" },
+    { url = "https://files.pythonhosted.org/packages/d3/44/148dd0a0219301b5f848af39cfb4e1aea9dbb2f87416c8a987affbb310ad/anvil-0.45.0-py3-none-any.whl", hash = "sha256:bc5c1849f8f4ae6273f6394d322e72d0ae6b323b724fc44b5d93635f7aa34a6f", size = 418283, upload-time = "2026-12-19T06:53:19.694Z" },
 ]
 
 [[package]]
@@ -171,7 +171,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "anvil", specifier = ">=0.44.1,<0.80.0" }]
+requires-dist = [{ name = "anvil", specifier = ">=0.45.0,<0.80.0" }]
 
 [package.metadata.requires-dev]
 dev = [
