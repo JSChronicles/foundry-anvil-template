@@ -1,0 +1,5 @@
+[plugins."anvil-task-builder@foundry-anvil-template"]
+enabled = true
+
+[plugins."coding-best-practices@foundry-anvil-template"]
+enabled = true
