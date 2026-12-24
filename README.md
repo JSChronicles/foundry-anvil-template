@@ -48,12 +48,6 @@ Use this template when you want a repo that can:
 For more, see the [documentation](https://opsfoundry.dev/).
 
 
-## Agent setup
-
-See [AGENTS.md](AGENTS.md) to install the shared Coding Best Practices and Anvil Task Builder plugins.
-When renaming the project, keep the marketplace name in `.agents/plugins/marketplace.json`
-consistent with the plugin identifiers in `.codex/config.toml` and `AGENTS.md`.
-
 ## Usage
 ### Quick start
 
