@@ -64,7 +64,7 @@ Before [forking the repo](https://help.github.com/en/github/getting-started-with
 
 For most contributions, after your first pull request is accepted and merged, you will be [invited to the project](https://help.github.com/en/github/setting-up-and-managing-your-github-user-account/inviting-collaborators-to-a-personal-repository) and given **push access**.
 
-*Note: All contributions will be licensed under the project's license, if one exists.*
+Unless you explicitly state otherwise, contributions are dual licensed under [MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE). See the [license terms](../README.md#license).
 
 - **Smaller is better.** Submit **one** pull request per bug fix or feature. A pull request should contain isolated changes pertaining to a single bug fix or feature implementation. **Do not** refactor or reformat code that is unrelated to your change. It is better to **submit many small pull requests** rather than a single large one. Enormous pull requests will take enormous amounts of time to review, or may be rejected altogether.
 
